@@ -208,16 +208,16 @@ class B5DashboardTests {
 
     @Test
     fun `en el periodo de gracia, el proximo pago es del ciclo que ya cerro, no del que viene`() {
-        // Corte fijo el día 1: casi siempre "ayer o antes" salvo si la prueba corre el día 1
-        // mismo, así que el ciclo relevante es el que ya cerró (mientras no pase su propia
-        // fecha límite de pago) — no el que cerrará dentro de un mes.
-        val closingDay = 1
-        val paymentDueDay = 20
-        // El corte anterior al que viene: seguro con día fijo 1 (existe en todos los meses,
-        // sin necesidad del ajuste de fin de mes que hace BillingCycleCalculator internamente).
+        // Hoy tiene que caer dentro del período de gracia del ciclo anterior, sea cual sea el
+        // día en que corra la prueba. Con pago un día antes del corte (del mes siguiente), la
+        // gracia cubre todo el mes salvo el propio día de corte; por eso el corte se mueve al 27
+        // el único día en que hoy es 28. El 28 existe en todos los meses: sin ajuste de fin de mes.
+        val closingDay = if (today.dayOfMonth == 28) 27 else 28
+        val paymentDueDay = closingDay - 1
         val upcomingClosing = billingCycleCalculator.closingDateOnOrAfter(closingDay, today)
         val closingDate = YearMonth.from(upcomingClosing).minusMonths(1).atDay(closingDay)
         val paymentDueDate = billingCycleCalculator.paymentDueDateFor(closingDate, closingDay, paymentDueDay)
+        check(closingDate.isBefore(today) && !paymentDueDate.isBefore(today)) { "Hoy ($today) no cae en la gracia" }
         val auth = registerAndAuth("periododegracia")
         val cardId = createCreditCard(auth, closingDay, paymentDueDay)
 
@@ -228,6 +228,36 @@ class B5DashboardTests {
 
         assertEquals(paymentDueDate.toString(), JsonPath.read(response, "$.upcomingPayments[0].dueDate"))
         assertMoneyEquals("800", JsonPath.read<Any>(response, "$.upcomingPayments[0].expectedPayment").toString())
+    }
+
+    @Test
+    fun `un pago parcial en el periodo de gracia liquida ese ciclo y el proximo pago pasa al siguiente`() {
+        // Mismo truco que la prueba anterior para que hoy siempre caiga en la gracia.
+        val closingDay = if (today.dayOfMonth == 28) 27 else 28
+        val paymentDueDay = closingDay - 1
+        val upcomingClosing = billingCycleCalculator.closingDateOnOrAfter(closingDay, today)
+        val closingDate = YearMonth.from(upcomingClosing).minusMonths(1).atDay(closingDay)
+        val graceDueDate = billingCycleCalculator.paymentDueDateFor(closingDate, closingDay, paymentDueDay)
+        val forwardDueDate = billingCycleCalculator.paymentDueDateFor(upcomingClosing, closingDay, paymentDueDay)
+        check(closingDate.isBefore(today) && !graceDueDate.isBefore(today)) { "Hoy ($today) no cae en la gracia" }
+        val auth = registerAndAuth("pagoengracia")
+        val accountId = createAccount(auth, "Débito", "5000")
+        val cardId = createCreditCard(auth, closingDay, paymentDueDay)
+
+        createPurchase(auth, cardId, amount = "800", date = closingDate.minusDays(3), merchant = "Antes del corte")
+        // Paga lo que pidió el banco (500), menos de lo que la app calcula al corte (800).
+        mockMvc.perform(
+            post("/api/v1/credit-cards/$cardId/payments")
+                .with(auth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"fromAccountId":"$accountId","amount":500,"date":"$today"}""")
+        ).andExpect(status().isCreated)
+
+        val response = mockMvc.perform(get("/api/v1/dashboard").with(auth))
+            .andExpect(status().isOk).andReturn().response.contentAsString
+
+        assertEquals(forwardDueDate.toString(), JsonPath.read(response, "$.upcomingPayments[0].dueDate"))
+        assertMoneyEquals("300", JsonPath.read<Any>(response, "$.upcomingPayments[0].expectedPayment").toString())
     }
 
     @Test
