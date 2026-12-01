@@ -3,6 +3,7 @@ package com.nexora.api.creditcard.domain
 import com.nexora.api.installment.domain.Installment
 import com.nexora.api.installment.domain.InstallmentPlanService
 import com.nexora.api.transaction.domain.TransactionRepository
+import com.nexora.api.transaction.domain.TransactionStatus
 import com.nexora.api.transaction.domain.TransactionType
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
@@ -96,7 +97,17 @@ class CardPaymentScheduleService(
             return (card.currentDebt - futurePurchases - futureInstallments).max(BigDecimal.ZERO)
         }
 
-        if (cycle.isGracePeriod) {
+        // Un pago a la tarjeta registrado después del corte de gracia liquida ese ciclo,
+        // aunque no cubra todo lo que la app calcula como deuda a esa fecha: lo que el
+        // banco pide en el estado de cuenta ("pago para no generar intereses") casi nunca
+        // coincide con nuestro cálculo (el corte real puede diferir unos días, hay saldos
+        // arrastrados, etc.). Sin esto, quien paga lo que pidió su banco sigue viendo la
+        // tarjeta en "próximos pagos" con la misma fecha límite que ya cubrió.
+        val paidAfterGraceClosing = cycle.isGracePeriod && transactionRepository
+            .findAllByAccountIdAndTypeAndDateAfter(cardAccountId, TransactionType.CREDIT_CARD_PAYMENT, cycle.closingDate)
+            .any { it.status == TransactionStatus.POSTED }
+
+        if (cycle.isGracePeriod && !paidAfterGraceClosing) {
             val graceExpected = expectedAsOf(cycle.closingDate, cycle.paymentDueDate)
             if (graceExpected > BigDecimal.ZERO) {
                 return UpcomingCardPayment(cardId, card.creditCard.name, cycle.paymentDueDate, graceExpected)
