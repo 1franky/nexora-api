@@ -231,6 +231,36 @@ class B5DashboardTests {
     }
 
     @Test
+    fun `un pago parcial en el periodo de gracia liquida ese ciclo y el proximo pago pasa al siguiente`() {
+        // Mismo truco que la prueba anterior para que hoy siempre caiga en la gracia.
+        val closingDay = if (today.dayOfMonth == 28) 27 else 28
+        val paymentDueDay = closingDay - 1
+        val upcomingClosing = billingCycleCalculator.closingDateOnOrAfter(closingDay, today)
+        val closingDate = YearMonth.from(upcomingClosing).minusMonths(1).atDay(closingDay)
+        val graceDueDate = billingCycleCalculator.paymentDueDateFor(closingDate, closingDay, paymentDueDay)
+        val forwardDueDate = billingCycleCalculator.paymentDueDateFor(upcomingClosing, closingDay, paymentDueDay)
+        check(closingDate.isBefore(today) && !graceDueDate.isBefore(today)) { "Hoy ($today) no cae en la gracia" }
+        val auth = registerAndAuth("pagoengracia")
+        val accountId = createAccount(auth, "Débito", "5000")
+        val cardId = createCreditCard(auth, closingDay, paymentDueDay)
+
+        createPurchase(auth, cardId, amount = "800", date = closingDate.minusDays(3), merchant = "Antes del corte")
+        // Paga lo que pidió el banco (500), menos de lo que la app calcula al corte (800).
+        mockMvc.perform(
+            post("/api/v1/credit-cards/$cardId/payments")
+                .with(auth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"fromAccountId":"$accountId","amount":500,"date":"$today"}""")
+        ).andExpect(status().isCreated)
+
+        val response = mockMvc.perform(get("/api/v1/dashboard").with(auth))
+            .andExpect(status().isOk).andReturn().response.contentAsString
+
+        assertEquals(forwardDueDate.toString(), JsonPath.read(response, "$.upcomingPayments[0].dueDate"))
+        assertMoneyEquals("300", JsonPath.read<Any>(response, "$.upcomingPayments[0].expectedPayment").toString())
+    }
+
+    @Test
     fun `un plan MSI activo se refleja en el compromiso mensual`() {
         val auth = registerAndAuth("msidash")
         val cardId = createCreditCard(auth)
