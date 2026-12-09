@@ -41,3 +41,6 @@ out/
 
 ### Nexora ###
 .env
+
+# Métricas de crapper/dryer/mutator (ub-mode)
+.metrics/
