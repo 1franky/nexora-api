@@ -112,6 +112,7 @@ class TransactionService(
         date: LocalDate,
         description: String?,
         reference: String?,
+        savingsGoalId: UUID? = null,
     ): TransferResult {
         requirePositiveAmount(amount)
         if (fromAccountId == toAccountId) {
@@ -132,6 +133,7 @@ class TransactionService(
             reference = reference?.trim(),
             transferGroupId = transferGroupId,
             counterAccountId = toAccount.id,
+            savingsGoalId = savingsGoalId,
         )
         val incoming = Transaction(
             accountId = toAccount.id!!,
@@ -143,6 +145,7 @@ class TransactionService(
             reference = reference?.trim(),
             transferGroupId = transferGroupId,
             counterAccountId = fromAccount.id,
+            savingsGoalId = savingsGoalId,
         )
 
         accountService.applyBalanceDelta(fromAccount, outgoing.balanceEffect)
@@ -397,6 +400,9 @@ class TransactionService(
         val transaction = transactionRepository.findById(transactionId)
             .orElseThrow { NotFoundException("Movimiento no encontrado.") }
         val account = accountService.getOwned(userId, transaction.accountId)
+        if (transaction.savingsGoalId != null) {
+            throw BusinessRuleException("Esta transferencia es una aportación a una meta de ahorro: elimínala desde la meta.")
+        }
         when (transaction.type) {
             TransactionType.INCOME, TransactionType.EXPENSE, TransactionType.CREDIT_CARD_PURCHASE -> {
                 accountService.applyBalanceDelta(account, transaction.balanceEffect.negate())
@@ -419,6 +425,27 @@ class TransactionService(
             userId, AuditEventType.TRANSACTION_DELETED, "Transaction", requireNotNull(transaction.id),
             "Movimiento de tipo ${transaction.type} por \$${money(transaction.amount)} en '${account.name}' borrado.",
         )
+    }
+
+    /**
+     * Borra la transferencia de una aportación a meta de ahorro (B16), revirtiendo los dos saldos.
+     * Solo la llama [com.nexora.api.savingsgoal.domain.SavingsGoalService], que ya validó que la
+     * meta es del usuario; desde Movimientos [delete] la rechaza.
+     */
+    @Transactional
+    fun deleteSavingsGoalTransfer(userId: UUID, transferGroupId: UUID) {
+        val legs = transactionRepository.findAllByTransferGroupId(transferGroupId)
+        legs.forEach { leg ->
+            val legAccount = accountService.getOwned(userId, leg.accountId)
+            accountService.applyBalanceDelta(legAccount, leg.balanceEffect.negate())
+        }
+        transactionRepository.deleteAll(legs)
+        legs.firstOrNull { it.balanceEffect.signum() < 0 }?.let { outgoing ->
+            auditLogService.record(
+                userId, AuditEventType.TRANSACTION_DELETED, "Transaction", requireNotNull(outgoing.id),
+                "Aportación a meta de ahorro por \$${money(outgoing.amount)} borrada.",
+            )
+        }
     }
 
     /**
