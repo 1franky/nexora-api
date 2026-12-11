@@ -8,6 +8,8 @@ import com.nexora.api.creditcard.domain.CreditCardService
 import com.nexora.api.installment.domain.InstallmentPlanService
 import com.nexora.api.installment.domain.InstallmentRepository
 import com.nexora.api.installment.domain.InstallmentStatus
+import com.nexora.api.savingsgoal.domain.SavingsGoalService
+import com.nexora.api.savingsgoal.domain.SavingsStrategy
 import com.nexora.api.user.domain.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -31,6 +33,7 @@ class NotificationService(
     private val installmentPlanService: InstallmentPlanService,
     private val installmentRepository: InstallmentRepository,
     private val budgetService: BudgetService,
+    private val savingsGoalService: SavingsGoalService,
 ) {
 
     private val log = LoggerFactory.getLogger(NotificationService::class.java)
@@ -96,6 +99,31 @@ class NotificationService(
         }
 
         created += generateBudgetAlerts(userId, today)
+        created += generateSavingsReminders(userId, today)
+        return created
+    }
+
+    /**
+     * Recordatorios de aportación a metas de ahorro (B16, plan-metas-ahorro.md regla 9): igual que
+     * el pago de tarjeta, el mismo día (SAVINGS_CONTRIBUTION_DUE) y los días previos
+     * (SAVINGS_CONTRIBUTION_DUE_SOON). La aportación es manual: el usuario elige de qué cuenta sale.
+     */
+    private fun generateSavingsReminders(userId: UUID, today: LocalDate): List<Notification> {
+        val created = mutableListOf<Notification>()
+        for ((goal, period) in savingsGoalService.pendingPeriodsDueBetween(userId, today, today.plusDays(DUE_SOON_WINDOW_DAYS))) {
+            val daysUntilDue = ChronoUnit.DAYS.between(today, period.dueDate)
+            val type = if (daysUntilDue == 0L) NotificationType.SAVINGS_CONTRIBUTION_DUE else NotificationType.SAVINGS_CONTRIBUTION_DUE_SOON
+            val what = when {
+                goal.strategy == SavingsStrategy.ROULETTE && period.cellId == null -> "Gira la ruleta para ver cuánto te toca."
+                goal.strategy == SavingsStrategy.BOARD && period.cellId == null -> "Elige qué casilla del tablero vas a tachar."
+                else -> savingsGoalService.plannedAmount(period)
+                    ?.let { "Monto: \$${it.setScale(2, RoundingMode.HALF_UP)}." } ?: ""
+            }
+            val whenText = if (daysUntilDue == 0L) "es hoy" else "es en $daysUntilDue día(s)"
+            val message = "Tu aportación a «${goal.name}» $whenText. $what".trim()
+            ensureNotification(userId, type, requireNotNull(period.id), "Aportación a tu meta", message, today)
+                ?.let { created += it }
+        }
         return created
     }
 

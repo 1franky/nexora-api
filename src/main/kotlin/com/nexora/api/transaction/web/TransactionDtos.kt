@@ -87,6 +87,8 @@ data class TransactionResponse(
     val status: TransactionStatus,
     @field:Schema(description = "Cargo programado que generó este movimiento (B14); null si se capturó a mano.")
     val scheduledChargeId: UUID?,
+    @field:Schema(description = "Meta de ahorro de la que esta transferencia es una aportación (B16); null si no lo es.")
+    val savingsGoalId: UUID?,
     val createdAt: Instant,
 ) {
     companion object {
@@ -105,6 +107,7 @@ data class TransactionResponse(
             merchant = transaction.merchant,
             status = transaction.status,
             scheduledChargeId = transaction.scheduledChargeId,
+            savingsGoalId = transaction.savingsGoalId,
             createdAt = requireNotNull(transaction.createdAt),
         )
     }
