@@ -33,6 +33,11 @@ import java.util.UUID
  * SCHEDULED_CHARGE_POSTED/SCHEDULED_CHARGE_FAILED (B14) siguen el mismo
  * patrón: las crea [com.nexora.api.scheduledcharge.domain.ScheduledChargeService]
  * cuando el job diario registra (o no puede registrar) un cargo programado.
+ *
+ * SAVINGS_CONTRIBUTION_DUE_SOON/SAVINGS_CONTRIBUTION_DUE (B16) son recordatorios de
+ * aportación a una meta de ahorro, como los de pago de tarjeta ([Notification.relatedEntityId]
+ * = id del periodo). SAVINGS_GOAL_COMPLETED la crea
+ * [com.nexora.api.savingsgoal.domain.SavingsGoalService] al alcanzar la meta.
  */
 enum class NotificationType {
     PAYMENT_DUE,
@@ -46,6 +51,9 @@ enum class NotificationType {
     SAT_SYNC_FAILED,
     SCHEDULED_CHARGE_POSTED,
     SCHEDULED_CHARGE_FAILED,
+    SAVINGS_CONTRIBUTION_DUE_SOON,
+    SAVINGS_CONTRIBUTION_DUE,
+    SAVINGS_GOAL_COMPLETED,
 }
 
 enum class NotificationStatus {

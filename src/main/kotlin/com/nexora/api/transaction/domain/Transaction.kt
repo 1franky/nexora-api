@@ -86,4 +86,8 @@ class Transaction(
     @Column(name = "scheduled_charge_id")
     var scheduledChargeId: UUID? = null,
 
+    /** Meta de ahorro de la que esta transferencia es una aportación (B16), si lo es. */
+    @Column(name = "savings_goal_id")
+    var savingsGoalId: UUID? = null,
+
 ) : BaseEntity()

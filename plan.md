@@ -457,7 +457,7 @@ La API debe diseñarse pensando en la futura sincronización offline de Android:
 
 ```text
 Presupuestos (hecho en B15, sección 22)
-Metas de ahorro
+Metas de ahorro (hecho en B16, sección 23)
 Importación CSV
 Importación de estados de cuenta
 Reportes avanzados
@@ -526,3 +526,27 @@ Diseño acordado el 2026-11-27 (WC-28 de watch-companion, que los necesita para 
 **API:** `POST/GET /api/v1/budgets`, `GET/PUT/DELETE /api/v1/budgets/{id}`; las lecturas aceptan `month=yyyy-MM` y devuelven `spent`, `remaining`, `percentUsed` y `status` de ese mes.
 
 **Fuera de alcance:** presupuestos semanales o anuales, acumular sobrante, historial de montos y umbral configurable.
+
+## 23. Metas de ahorro (B16)
+
+Diseño acordado el 2026-12-11; detalle completo en `plan-metas-ahorro.md` (raíz del workspace).
+
+| Tema | Decisión |
+|---|---|
+| Destino | Una cuenta `SAVINGS` fija por meta (no se cambia). Un usuario puede tener varias metas y varias cuentas. |
+| Aportación | **Manual**: transferencia desde una cuenta `DEBIT`/`SAVINGS` elegida en cada pago (misma moneda). No es un cargo programado. |
+| Frecuencia y plazo | Quincenal (15 y último del mes) o mensual (día N); plazo de fecha a fecha (la UI ofrece anual, semestral o personalizado). |
+| Planes | `FIXED`, `LADDER_UP`, `LADDER_DOWN`, `LADDER_SHUFFLED` (semilla reproducible), `BOARD` (el usuario elige casilla) y `ROULETTE` (el servidor sortea al girar). |
+| Avance | Suma de las aportaciones registradas, no el saldo de la cuenta. |
+
+**Reglas:**
+
+1. **Periodos** (fechas) y **casillas** (montos en pesos enteros que suman la meta) son tablas aparte; en fijo/escaleras la casilla i va al periodo i desde el alta.
+2. Pagar de más o de menos reparte la diferencia en partes iguales entre las casillas pendientes (`redistribute`); las que llegan a cero quedan `COVERED`. Si ya no queda nada pendiente, la meta pasa a `COMPLETED` y se avisa con `SAVINGS_GOAL_COMPLETED`.
+3. Borrar una aportación (desde la meta) borra su transferencia y reabre el periodo. Desde Movimientos, una transferencia con `savingsGoalId` no se puede borrar.
+4. Recordatorios `SAVINGS_CONTRIBUTION_DUE_SOON` (3 días antes) y `SAVINGS_CONTRIBUTION_DUE` (el día), generados por `NotificationService` como los de tarjeta.
+5. Editar solo cambia nombre y meta (la diferencia se reparte en lo pendiente). Cancelar es baja lógica.
+
+**API:** `POST /api/v1/savings-goals/preview`, `POST/GET /api/v1/savings-goals`, `GET/PUT/DELETE /api/v1/savings-goals/{id}`, `POST /{id}/contributions`, `DELETE /{id}/contributions/{contributionId}`, `POST /{id}/periods/{periodId}/spin`.
+
+**Fuera de alcance:** frecuencia semanal, aportaciones fuera de un periodo, metas en otra moneda, push/email, y cambiar de plan tras crear la meta.

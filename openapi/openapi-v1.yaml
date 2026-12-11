@@ -19,6 +19,9 @@ tags:
 - description: "Topes de gasto mensuales por categoría o generales, con lo gastado\
     \ en el mes."
   name: Presupuestos
+- description: "Metas con plan de aportaciones (fijo, escaleras, tablero o ruleta)\
+    \ y recordatorios."
+  name: Metas de ahorro
 - description: Categorías de ingreso/gasto para clasificar movimientos.
   name: Categorías
 - description: "Métricas agregadas para la pantalla principal: disponible, patrimonio,\
@@ -1243,6 +1246,230 @@ paths:
       summary: Forzar una sincronización
       tags:
       - SAT
+  /api/v1/savings-goals:
+    get:
+      description: "Activas primero, luego cumplidas y canceladas."
+      operationId: savingsGoalList
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SavingsGoalResponse"
+          description: OK
+      summary: Listar metas de ahorro
+      tags:
+      - Metas de ahorro
+    post:
+      operationId: savingsGoalCreate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavingsGoalRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SavingsGoalResponse"
+          description: Meta creada con sus periodos y casillas.
+        "400":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "La cuenta no es de ahorro o está archivada, o el plan no es\
+            \ válido."
+      summary: Crear una meta de ahorro
+      tags:
+      - Metas de ahorro
+  /api/v1/savings-goals/preview:
+    post:
+      description: "Calcula los seis planes (FIXED, LADDER_UP, LADDER_DOWN, LADDER_SHUFFLED,\
+        \ BOARD, ROULETTE) para el monto y plazo dados, sin guardar nada. Todos suman\
+        \ exactamente la meta."
+      operationId: savingsGoalPreview
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavingsPlanPreviewRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SavingsPlanPreviewResponse"
+          description: Los seis planes con sus montos.
+        "400":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: "Meta con centavos o menor a $1 por aportación, plazo sin fechas\
+            \ o incremento demasiado grande."
+      summary: Vista previa de planes
+      tags:
+      - Metas de ahorro
+  /api/v1/savings-goals/{id}:
+    delete:
+      description: "Baja lógica: las transferencias ya hechas se conservan."
+      operationId: savingsGoalCancel
+      parameters:
+      - description: Id de la meta.
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Meta cancelada.
+      summary: Cancelar una meta
+      tags:
+      - Metas de ahorro
+    get:
+      operationId: savingsGoalGet
+      parameters:
+      - description: Id de la meta.
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SavingsGoalResponse"
+          description: OK
+      summary: Consultar una meta de ahorro
+      tags:
+      - Metas de ahorro
+    put:
+      description: La diferencia de monto se reparte entre las aportaciones pendientes.
+      operationId: savingsGoalUpdate
+      parameters:
+      - description: Id de la meta.
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavingsGoalUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SavingsGoalResponse"
+          description: OK
+      summary: Editar nombre y meta
+      tags:
+      - Metas de ahorro
+  /api/v1/savings-goals/{id}/contributions:
+    post:
+      description: "Crea una transferencia de la cuenta de origen a la cuenta de la\
+        \ meta. Si el monto difiere del que toca, la diferencia se reparte entre las\
+        \ aportaciones pendientes."
+      operationId: savingsGoalContribute
+      parameters:
+      - description: Id de la meta.
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContributionRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SavingsGoalResponse"
+          description: Aportación registrada; devuelve la meta actualizada.
+      summary: Registrar una aportación
+      tags:
+      - Metas de ahorro
+  /api/v1/savings-goals/{id}/contributions/{contributionId}:
+    delete:
+      description: Borra también su transferencia. El periodo vuelve a quedar pendiente.
+      operationId: savingsGoalDeleteContribution
+      parameters:
+      - description: Id de la meta.
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: Id de la aportación.
+        in: path
+        name: contributionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SavingsGoalResponse"
+          description: OK
+      summary: Borrar una aportación
+      tags:
+      - Metas de ahorro
+  /api/v1/savings-goals/{id}/periods/{periodId}/spin:
+    post:
+      description: "Solo metas ROULETTE: sortea el monto del periodo entre los que\
+        \ quedan. No se puede volver a girar."
+      operationId: savingsGoalSpin
+      parameters:
+      - description: Id de la meta.
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: Id del periodo.
+        in: path
+        name: periodId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SavingsGoalResponse"
+          description: OK
+      summary: Girar la ruleta
+      tags:
+      - Metas de ahorro
   /api/v1/scheduled-charges:
     get:
       description: "Activos y pausados primero (por próximo cargo), luego terminados\
@@ -1662,6 +1889,9 @@ components:
           - SCHEDULED_CHARGE_CREATED
           - SCHEDULED_CHARGE_UPDATED
           - SCHEDULED_CHARGE_CANCELLED
+          - SAVINGS_GOAL_CREATED
+          - SAVINGS_GOAL_UPDATED
+          - SAVINGS_GOAL_CANCELLED
         id:
           type: string
           format: uuid
@@ -1838,6 +2068,39 @@ components:
           - "null"
         uuidFiscal:
           type: string
+    ContributionRequest:
+      type: object
+      properties:
+        amount:
+          type:
+          - number
+          - "null"
+          description: "Si se omite, el monto que toca. Si es distinto, la diferencia\
+            \ se reparte en lo pendiente."
+          minimum: 0.0
+        cellId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "Solo para BOARD: la casilla que se tacha."
+        date:
+          type:
+          - string
+          - "null"
+          format: date
+          description: Fecha de la transferencia; por defecto hoy.
+        fromAccountId:
+          type: string
+          format: uuid
+          description: Cuenta de débito o ahorro de donde sale el dinero; se elige
+            en cada aportación.
+        periodId:
+          type: string
+          format: uuid
+      required:
+      - fromAccountId
+      - periodId
     CreateAccountRequest:
       type: object
       properties:
@@ -2408,6 +2671,9 @@ components:
           - SAT_SYNC_FAILED
           - SCHEDULED_CHARGE_POSTED
           - SCHEDULED_CHARGE_FAILED
+          - SAVINGS_CONTRIBUTION_DUE_SOON
+          - SAVINGS_CONTRIBUTION_DUE
+          - SAVINGS_GOAL_COMPLETED
     PageCfdiInvoiceResponse:
       type: object
       properties:
@@ -2585,6 +2851,353 @@ components:
           format: uuid
         rfc:
           type: string
+    SavingsCellResponse:
+      type: object
+      properties:
+        amount:
+          type:
+          - number
+          - "null"
+          description: null en la ruleta mientras no se sortee (el monto es sorpresa).
+        id:
+          type: string
+          format: uuid
+        periodId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        position:
+          type: integer
+          format: int32
+        status:
+          type: string
+          enum:
+          - PENDING
+          - PAID
+          - COVERED
+    SavingsContributionResponse:
+      type: object
+      properties:
+        amount:
+          type: number
+        date:
+          type: string
+          format: date
+        fromAccountId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        transferGroupId:
+          type: string
+          format: uuid
+          description: Grupo de la transferencia que generó la aportación.
+    SavingsGoalRequest:
+      type: object
+      properties:
+        accountId:
+          type: string
+          format: uuid
+          description: Cuenta de ahorro (SAVINGS) donde caen todas las aportaciones.
+            No se puede cambiar después.
+        dayOfMonth:
+          type:
+          - integer
+          - "null"
+          format: int32
+          maximum: 31
+          minimum: 1
+        endDate:
+          type: string
+          format: date
+        frequency:
+          type: string
+          enum:
+          - SEMIMONTHLY
+          - MONTHLY
+        ladderStep:
+          type:
+          - number
+          - "null"
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+        seed:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "Para LADDER_SHUFFLED: la semilla que devolvió la vista previa,\
+            \ para guardar el mismo orden."
+        startDate:
+          type: string
+          format: date
+        strategy:
+          type: string
+          enum:
+          - FIXED
+          - LADDER_UP
+          - LADDER_DOWN
+          - LADDER_SHUFFLED
+          - BOARD
+          - ROULETTE
+        targetAmount:
+          type: number
+          minimum: 0.0
+      required:
+      - accountId
+      - endDate
+      - frequency
+      - name
+      - startDate
+      - strategy
+      - targetAmount
+    SavingsGoalResponse:
+      type: object
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        accountName:
+          type: string
+        accountType:
+          type: string
+          enum:
+          - DEBIT
+          - SAVINGS
+          - CREDIT_CARD
+          - AFORE
+          - PPR
+        cells:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavingsCellResponse"
+        contributedAmount:
+          type: number
+          description: Suma de las aportaciones registradas (no el saldo de la cuenta).
+        createdAt:
+          type: string
+          format: date-time
+        currency:
+          type: string
+        dayOfMonth:
+          type:
+          - integer
+          - "null"
+          format: int32
+        endDate:
+          type: string
+          format: date
+        frequency:
+          type: string
+          enum:
+          - SEMIMONTHLY
+          - MONTHLY
+        id:
+          type: string
+          format: uuid
+        ladderStep:
+          type:
+          - number
+          - "null"
+        name:
+          type: string
+        nextPeriod:
+          description: El periodo pendiente más antiguo (puede estar atrasado). null
+            si no queda ninguno.
+          oneOf:
+          - $ref: "#/components/schemas/SavingsPeriodResponse"
+          - type: "null"
+        paidPeriodCount:
+          type: integer
+          format: int32
+        percent:
+          type: number
+        periodCount:
+          type: integer
+          format: int32
+        periods:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavingsPeriodResponse"
+        remainingAmount:
+          type: number
+        startDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - COMPLETED
+          - CANCELLED
+        strategy:
+          type: string
+          enum:
+          - FIXED
+          - LADDER_UP
+          - LADDER_DOWN
+          - LADDER_SHUFFLED
+          - BOARD
+          - ROULETTE
+        streak:
+          type: integer
+          format: int32
+          description: "Periodos seguidos pagados a tiempo, hasta hoy."
+        targetAmount:
+          type: number
+    SavingsGoalUpdateRequest:
+      type: object
+      description: Solo se cambian el nombre y la meta; la cuenta destino y el plan
+        son fijos.
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+        targetAmount:
+          type: number
+          description: La diferencia con la meta anterior se reparte entre las aportaciones
+            pendientes.
+          minimum: 0.0
+      required:
+      - name
+      - targetAmount
+    SavingsPeriodResponse:
+      type: object
+      properties:
+        amount:
+          type:
+          - number
+          - "null"
+          description: Lo que toca (o lo aportado si está pagado). null en tablero
+            sin elegir o ruleta sin girar.
+        cellId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        contributions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavingsContributionResponse"
+        dueDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+        overdue:
+          type: boolean
+          description: Pendiente y con fecha anterior a hoy.
+        status:
+          type: string
+          description: "PENDING, PAID o COVERED (ya no hace falta: lo cubrieron aportaciones\
+            \ de más)."
+          enum:
+          - PENDING
+          - PAID
+          - COVERED
+    SavingsPlanOptionResponse:
+      type: object
+      properties:
+        amounts:
+          type: array
+          description: "Montos en el orden de los periodos (BOARD/ROULETTE: las casillas,\
+            \ de menor a mayor)."
+          items:
+            type: number
+        maxAmount:
+          type: number
+        minAmount:
+          type: number
+        strategy:
+          type: string
+          enum:
+          - FIXED
+          - LADDER_UP
+          - LADDER_DOWN
+          - LADDER_SHUFFLED
+          - BOARD
+          - ROULETTE
+    SavingsPlanPreviewRequest:
+      type: object
+      properties:
+        dayOfMonth:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "Solo para MONTHLY: día de aportación (si el mes no lo tiene,\
+            \ el último día)."
+          maximum: 31
+          minimum: 1
+        endDate:
+          type: string
+          format: date
+          description: Inclusive. Anual = 31 de diciembre; semestral = 6 meses después
+            del inicio.
+        frequency:
+          type: string
+          description: "SEMIMONTHLY (quincenal: días 15 y último del mes) o MONTHLY."
+          enum:
+          - SEMIMONTHLY
+          - MONTHLY
+        ladderStep:
+          type:
+          - number
+          - "null"
+          description: "Incremento de las escaleras en pesos enteros. Si se omite,\
+            \ se sugiere uno."
+        seed:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "Semilla del orden aleatorio. Si se omite, se genera una; má\
+            ndala al crear para conservar el orden."
+        startDate:
+          type: string
+          format: date
+        targetAmount:
+          type: number
+          description: "Monto a juntar, en pesos enteros, en la moneda de la cuenta\
+            \ destino."
+          minimum: 0.0
+      required:
+      - endDate
+      - frequency
+      - startDate
+      - targetAmount
+    SavingsPlanPreviewResponse:
+      type: object
+      properties:
+        dates:
+          type: array
+          items:
+            type: string
+            format: date
+        ladderStep:
+          type: number
+        maxLadderStep:
+          type: number
+          description: El incremento más grande posible para esta meta y plazo.
+        periodCount:
+          type: integer
+          format: int32
+        plans:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavingsPlanOptionResponse"
+        seed:
+          type: integer
+          format: int32
     ScheduledChargeRequest:
       type: object
       description: Alta y edición usan el mismo cuerpo. La edición solo aplica hacia
@@ -2816,6 +3429,13 @@ components:
           type:
           - string
           - "null"
+        savingsGoalId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: Meta de ahorro de la que esta transferencia es una aportación
+            (B16); null si no lo es.
         scheduledChargeId:
           type:
           - string

@@ -1,5 +1,6 @@
 package com.nexora.api.scheduledcharge.domain
 
+import com.nexora.api.common.domain.clampedDayOfMonth
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -40,6 +41,5 @@ object ScheduleCalculator {
         date: LocalDate,
     ): LocalDate = firstOnOrAfter(frequency, dayOfMonth, monthOfYear, date.plusDays(1))
 
-    private fun clampedDate(yearMonth: YearMonth, dayOfMonth: Int): LocalDate =
-        yearMonth.atDay(minOf(dayOfMonth, yearMonth.lengthOfMonth()))
+    private fun clampedDate(yearMonth: YearMonth, dayOfMonth: Int): LocalDate = clampedDayOfMonth(yearMonth, dayOfMonth)
 }

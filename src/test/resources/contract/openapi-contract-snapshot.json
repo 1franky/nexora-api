@@ -3,6 +3,8 @@
     "DELETE /api/v1/budgets/{id}",
     "DELETE /api/v1/sat/certificate",
     "DELETE /api/v1/sat/contrapartes/{id}",
+    "DELETE /api/v1/savings-goals/{id}",
+    "DELETE /api/v1/savings-goals/{id}/contributions/{contributionId}",
     "DELETE /api/v1/scheduled-charges/{id}",
     "DELETE /api/v1/transactions/{id}",
     "GET /api/v1/accounts",
@@ -24,6 +26,8 @@
     "GET /api/v1/sat/invoices",
     "GET /api/v1/sat/invoices/{id}/pdf",
     "GET /api/v1/sat/invoices/{id}/xml",
+    "GET /api/v1/savings-goals",
+    "GET /api/v1/savings-goals/{id}",
     "GET /api/v1/scheduled-charges",
     "GET /api/v1/scheduled-charges/{id}",
     "GET /api/v1/transactions",
@@ -50,6 +54,10 @@
     "POST /api/v1/sat/contrapartes",
     "POST /api/v1/sat/invoices/recalcular-iva",
     "POST /api/v1/sat/sync",
+    "POST /api/v1/savings-goals",
+    "POST /api/v1/savings-goals/preview",
+    "POST /api/v1/savings-goals/{id}/contributions",
+    "POST /api/v1/savings-goals/{id}/periods/{periodId}/spin",
     "POST /api/v1/scheduled-charges",
     "POST /api/v1/scheduled-charges/{id}/pause",
     "POST /api/v1/scheduled-charges/{id}/resume",
@@ -61,6 +69,7 @@
     "PUT /api/v1/credit-cards/{id}",
     "PUT /api/v1/credit-cards/{id}/purchases/{transactionId}",
     "PUT /api/v1/installment-plans/{id}",
+    "PUT /api/v1/savings-goals/{id}",
     "PUT /api/v1/scheduled-charges/{id}",
     "PUT /api/v1/transactions/{id}"
   ],
@@ -147,6 +156,13 @@
       "total",
       "usoCfdi",
       "uuidFiscal"
+    ],
+    "ContributionRequest": [
+      "amount",
+      "cellId",
+      "date",
+      "fromAccountId",
+      "periodId"
     ],
     "CreateAccountRequest": [
       "currency",
@@ -366,6 +382,95 @@
       "id",
       "rfc"
     ],
+    "SavingsCellResponse": [
+      "amount",
+      "id",
+      "periodId",
+      "position",
+      "status"
+    ],
+    "SavingsContributionResponse": [
+      "amount",
+      "date",
+      "fromAccountId",
+      "id",
+      "transferGroupId"
+    ],
+    "SavingsGoalRequest": [
+      "accountId",
+      "dayOfMonth",
+      "endDate",
+      "frequency",
+      "ladderStep",
+      "name",
+      "seed",
+      "startDate",
+      "strategy",
+      "targetAmount"
+    ],
+    "SavingsGoalResponse": [
+      "accountId",
+      "accountName",
+      "accountType",
+      "cells",
+      "contributedAmount",
+      "createdAt",
+      "currency",
+      "dayOfMonth",
+      "endDate",
+      "frequency",
+      "id",
+      "ladderStep",
+      "name",
+      "nextPeriod",
+      "paidPeriodCount",
+      "percent",
+      "periodCount",
+      "periods",
+      "remainingAmount",
+      "startDate",
+      "status",
+      "strategy",
+      "streak",
+      "targetAmount"
+    ],
+    "SavingsGoalUpdateRequest": [
+      "name",
+      "targetAmount"
+    ],
+    "SavingsPeriodResponse": [
+      "amount",
+      "cellId",
+      "contributions",
+      "dueDate",
+      "id",
+      "number",
+      "overdue",
+      "status"
+    ],
+    "SavingsPlanOptionResponse": [
+      "amounts",
+      "maxAmount",
+      "minAmount",
+      "strategy"
+    ],
+    "SavingsPlanPreviewRequest": [
+      "dayOfMonth",
+      "endDate",
+      "frequency",
+      "ladderStep",
+      "seed",
+      "startDate",
+      "targetAmount"
+    ],
+    "SavingsPlanPreviewResponse": [
+      "dates",
+      "ladderStep",
+      "maxLadderStep",
+      "periodCount",
+      "plans",
+      "seed"
+    ],
     "ScheduledChargeRequest": [
       "accountId",
       "amount",
@@ -426,6 +531,7 @@
       "id",
       "merchant",
       "reference",
+      "savingsGoalId",
       "scheduledChargeId",
       "status",
       "transferGroupId",

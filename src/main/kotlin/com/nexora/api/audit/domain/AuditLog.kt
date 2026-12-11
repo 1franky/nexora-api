@@ -38,6 +38,11 @@ enum class AuditEventType {
     SCHEDULED_CHARGE_CREATED,
     SCHEDULED_CHARGE_UPDATED,
     SCHEDULED_CHARGE_CANCELLED,
+
+    /** Metas de ahorro (B16). Las aportaciones ya se auditan solas como TRANSACTION_CREATED (transferencia). */
+    SAVINGS_GOAL_CREATED,
+    SAVINGS_GOAL_UPDATED,
+    SAVINGS_GOAL_CANCELLED,
 }
 
 /**
