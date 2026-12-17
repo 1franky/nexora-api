@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   description: API central de la plataforma de finanzas personales Nexora.
   title: Nexora API
-  version: 1.1.0
+  version: 1.1.1
 security:
 - bearerAuth: []
 tags:
@@ -2756,8 +2756,9 @@ components:
           minLength: 1
         password:
           type: string
-          description: "Mínimo 8 caracteres. Se guarda hasheada (BCrypt), nunca en\
-            \ texto plano."
+          description: "Mínimo 8 caracteres y máximo 72 bytes en UTF-8 (límite de\
+            \ BCrypt; los acentos y la ñ ocupan 2 bytes). Se guarda hasheada (BCrypt),\
+            \ nunca en texto plano."
           maxLength: 2147483647
           minLength: 8
       required:
@@ -2814,6 +2815,8 @@ components:
           minLength: 1
         newPassword:
           type: string
+          description: Mínimo 8 caracteres y máximo 72 bytes en UTF-8 (límite de BCrypt;
+            los acentos y la ñ ocupan 2 bytes).
           maxLength: 2147483647
           minLength: 8
       required:
