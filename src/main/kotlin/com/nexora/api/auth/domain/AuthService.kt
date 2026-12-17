@@ -1,6 +1,7 @@
 package com.nexora.api.auth.domain
 
 import com.nexora.api.common.domain.UnauthorizedException
+import com.nexora.api.common.web.exceedsBcryptLimit
 import com.nexora.api.config.JwtProperties
 import com.nexora.api.email.EmailSender
 import com.nexora.api.email.passwordResetEmailContent
@@ -51,6 +52,10 @@ class AuthService(
 
     @Transactional
     fun login(email: String, rawPassword: String): TokenPair {
+        // BCrypt compara solo los primeros 72 bytes: sin este corte, "<contraseña real><cualquier sufijo>"
+        // también iniciaría sesión. Ninguna contraseña válida puede pasar de 72 bytes (ver RegisterUserRequest),
+        // así que se rechaza igual que una contraseña incorrecta.
+        if (exceedsBcryptLimit(rawPassword)) throw UnauthorizedException("Email o contraseña inválidos.")
         val user = userRepository.findByEmailIgnoreCase(email).orElse(null)
         if (user == null || user.status != UserStatus.ACTIVE || !passwordEncoder.matches(rawPassword, user.passwordHash)) {
             throw UnauthorizedException("Email o contraseña inválidos.")
