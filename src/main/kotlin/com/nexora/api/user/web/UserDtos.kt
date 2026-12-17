@@ -1,5 +1,7 @@
 package com.nexora.api.user.web
 
+import com.nexora.api.common.web.BCRYPT_MAX_PASSWORD_BYTES
+import com.nexora.api.common.web.MaxUtf8Bytes
 import com.nexora.api.user.domain.User
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Email
@@ -17,7 +19,8 @@ data class RegisterUserRequest(
 
     @field:NotBlank(message = "La contraseña es obligatoria.")
     @field:Size(min = 8, message = "La contraseña debe tener al menos 8 caracteres.")
-    @field:Schema(description = "Mínimo 8 caracteres. Se guarda hasheada (BCrypt), nunca en texto plano.")
+    @field:MaxUtf8Bytes(max = BCRYPT_MAX_PASSWORD_BYTES, message = "La contraseña no puede superar 72 bytes (72 caracteres sin acentos; las letras con acento o ñ cuentan doble).")
+    @field:Schema(description = "Mínimo 8 caracteres y máximo 72 bytes en UTF-8 (límite de BCrypt; los acentos y la ñ ocupan 2 bytes). Se guarda hasheada (BCrypt), nunca en texto plano.")
     val password: String,
 
     @field:NotBlank(message = "El nombre es obligatorio.")

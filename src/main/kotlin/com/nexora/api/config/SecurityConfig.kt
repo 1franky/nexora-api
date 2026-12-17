@@ -67,6 +67,9 @@ class SecurityConfig(
             cors { }
             authorizeHttpRequests {
                 authorize(HttpMethod.OPTIONS, "/**", permitAll)
+                // Spring reenvía aquí los errores que no maneja GlobalExceptionHandler (500, JSON malformado,
+                // 405…). Si /error exige token, el cliente recibe un 401 vacío en lugar del error real.
+                authorize("/error", permitAll)
                 authorize("/actuator/health/**", permitAll)
                 authorize("/actuator/info", permitAll)
                 authorize("/swagger-ui/**", permitAll)
