@@ -113,12 +113,11 @@ object SavingsPlanGenerator {
 }
 
 /**
- * Reparte [delta] entre [pending] (plan-metas-ahorro.md, regla 5) para que la suma de las casillas
- * siga siendo la meta. delta > 0 suma (pagó de menos o subió la meta); delta < 0 resta (pagó de más
- * o bajó la meta). Se reparte en partes iguales de pesos enteros, el residuo a la última, y ninguna
+ * Reparte [delta] entre [pending] (plan-metas-ahorro.md, reglas 5 y 8) para que se siga llegando a
+ * la meta. delta > 0 suma (pagó de menos o subió la meta); delta < 0 resta (bajó la meta). Se reparte en partes iguales de pesos enteros, el residuo a la última, y ninguna
  * queda negativa: las que llegan a cero pasan a COVERED.
  *
- * Devuelve lo que no se pudo restar (si lo pagado de más supera todo lo pendiente).
+ * Devuelve lo que no se pudo restar (si la resta supera todo lo pendiente).
  */
 fun redistribute(pending: List<SavingsGoalCell>, delta: BigDecimal): BigDecimal {
     if (delta.signum() == 0 || pending.isEmpty()) return delta

@@ -97,7 +97,7 @@ class SavingsGoal(
 
 ) : BaseEntity()
 
-/** PENDING: falta pagar. PAID: tiene aportación. COVERED: ya no hace falta (lo cubrieron pagos de más). */
+/** PENDING: falta pagar. PAID: tiene aportación. COVERED: ya no hace falta (bajó la meta o, antes de V17, lo cubrieron pagos de más). */
 enum class SavingsSlotStatus {
     PENDING,
     PAID,
@@ -128,7 +128,7 @@ class SavingsGoalPeriod(
 
 ) : BaseEntity()
 
-/** Un monto de la meta. La suma de todas las casillas es siempre la meta. */
+/** Un monto de la meta. Pendiente vale lo que toca; pagada, lo aportado (que puede traer excedente). */
 @Entity
 @Table(name = "savings_goal_cells")
 class SavingsGoalCell(
@@ -170,6 +170,10 @@ class SavingsContribution(
 
     @Column(nullable = false, precision = 19, scale = 4)
     var amount: BigDecimal,
+
+    /** Parte del plan que cubrió: [amount] sin el excedente. Es lo que recupera la casilla si se borra. */
+    @Column(name = "planned_amount", nullable = false, precision = 19, scale = 4)
+    var plannedAmount: BigDecimal,
 
     @Column(nullable = false)
     var date: LocalDate,

@@ -100,8 +100,8 @@ class SavingsGoalController(
 
     @Operation(
         summary = "Registrar una aportación",
-        description = "Crea una transferencia de la cuenta de origen a la cuenta de la meta. Si el monto difiere del que " +
-            "toca, la diferencia se reparte entre las aportaciones pendientes.",
+        description = "Crea una transferencia de la cuenta de origen a la cuenta de la meta. Si el monto es menor al que " +
+            "toca, lo que falta se reparte entre las aportaciones pendientes; si es mayor, las pendientes no cambian.",
     )
     @ApiResponse(responseCode = "201", description = "Aportación registrada; devuelve la meta actualizada.")
     @PostMapping("/{id}/contributions")
