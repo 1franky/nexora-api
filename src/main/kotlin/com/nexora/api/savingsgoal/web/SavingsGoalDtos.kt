@@ -109,7 +109,7 @@ data class ContributionRequest(
     val fromAccountId: UUID,
 
     @field:DecimalMin(value = "0.0", inclusive = false, message = "El monto debe ser mayor a cero.")
-    @field:Schema(description = "Si se omite, el monto que toca. Si es distinto, la diferencia se reparte en lo pendiente.")
+    @field:Schema(description = "Si se omite, el monto que toca. Si es menor, lo que falta se reparte en lo pendiente; si es mayor, lo pendiente no cambia.")
     val amount: BigDecimal? = null,
 
     @field:Schema(description = "Fecha de la transferencia; por defecto hoy.")
@@ -163,7 +163,7 @@ data class SavingsPeriodResponse(
     val id: UUID,
     val number: Int,
     val dueDate: LocalDate,
-    @field:Schema(description = "PENDING, PAID o COVERED (ya no hace falta: lo cubrieron aportaciones de más).")
+    @field:Schema(description = "PENDING, PAID o COVERED (ya no hace falta para llegar a la meta).")
     val status: SavingsSlotStatus,
     @field:Schema(description = "Pendiente y con fecha anterior a hoy.")
     val overdue: Boolean,

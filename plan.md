@@ -542,8 +542,8 @@ Diseño acordado el 2026-12-11; detalle completo en `plan-metas-ahorro.md` (raí
 **Reglas:**
 
 1. **Periodos** (fechas) y **casillas** (montos en pesos enteros que suman la meta) son tablas aparte; en fijo/escaleras la casilla i va al periodo i desde el alta.
-2. Pagar de más o de menos reparte la diferencia en partes iguales entre las casillas pendientes (`redistribute`); las que llegan a cero quedan `COVERED`. Si ya no queda nada pendiente, la meta pasa a `COMPLETED` y se avisa con `SAVINGS_GOAL_COMPLETED`.
-3. Borrar una aportación (desde la meta) borra su transferencia y reabre el periodo. Desde Movimientos, una transferencia con `savingsGoalId` no se puede borrar.
+2. Pagar de menos reparte lo que falta en partes iguales entre las casillas pendientes (`redistribute`). Pagar de más es ahorro extra: las pendientes no cambian. La meta pasa a `COMPLETED` cuando no queda nada pendiente (no al llegar al 100%) y se avisa con `SAVINGS_GOAL_COMPLETED`.
+3. Borrar una aportación (desde la meta) borra su transferencia y reabre el periodo con lo que cubría del plan (`planned_amount`), sin el excedente. Desde Movimientos, una transferencia con `savingsGoalId` no se puede borrar.
 4. Recordatorios `SAVINGS_CONTRIBUTION_DUE_SOON` (3 días antes) y `SAVINGS_CONTRIBUTION_DUE` (el día), generados por `NotificationService` como los de tarjeta.
 5. Editar solo cambia nombre y meta (la diferencia se reparte en lo pendiente). Cancelar es baja lógica.
 

@@ -197,7 +197,7 @@ class SavingsGoalService(
         val delta = targetAmount - goal.targetAmount
         if (delta.signum() != 0) {
             if (targetAmount.stripTrailingZeros().scale() > 0) throw BusinessRuleException("La meta debe ser en pesos enteros.")
-            val contributed = contributionRepository.findAllByGoalId(id).fold(BigDecimal.ZERO) { acc, c -> acc + c.amount }
+            val contributed = contributedAmount(id)
             if (targetAmount <= contributed) {
                 throw BusinessRuleException("Ya aportaste \$${money(contributed)}: la nueva meta tiene que ser mayor.")
             }
@@ -243,7 +243,8 @@ class SavingsGoalService(
 
     /**
      * Registra una aportación: transferencia de [ContributionInput.fromAccountId] a la cuenta de la
-     * meta. Si el monto difiere del que toca, la diferencia se reparte en lo pendiente (regla 5).
+     * meta. Lo que falte respecto a lo que toca se reparte en lo pendiente; lo que se aporte de más
+     * es ahorro extra y no cambia las demás casillas (regla 5).
      */
     @Transactional
     fun contribute(userId: UUID, goalId: UUID, input: ContributionInput, today: LocalDate = today()): SavingsGoalView {
@@ -259,6 +260,18 @@ class SavingsGoalService(
         if (amount.stripTrailingZeros().scale() > 2) throw BusinessRuleException("El monto admite máximo dos decimales.")
         val destination = accountService.getOwned(userId, goal.accountId)
         requireSourceAccount(userId, input.fromAccountId, destination)
+
+        val others = cells.filter { it.status == SavingsSlotStatus.PENDING && it.id != cell.id }
+        val shortfall = (cell.amount - amount).max(BigDecimal.ZERO)
+        // Pagó de menos la última casilla: no hay dónde repartir, así que lo que falte para la meta
+        // se queda en ella (nada, si un excedente anterior ya lo cubre).
+        val leftover = if (others.isEmpty()) {
+            val missing = goal.targetAmount - contributedAmount(goalId) - amount
+            shortfall.min(missing.max(BigDecimal.ZERO))
+        } else {
+            BigDecimal.ZERO
+        }
+        val plannedAmount = if (others.isEmpty()) cell.amount - leftover else cell.amount - shortfall
 
         val date = input.date ?: today
         val transfer = transactionService.recordTransfer(
@@ -278,23 +291,21 @@ class SavingsGoalService(
                 cellId = requireNotNull(cell.id),
                 fromAccountId = input.fromAccountId,
                 amount = amount,
+                plannedAmount = plannedAmount,
                 date = date,
                 transferGroupId = requireNotNull(transfer.outgoing.transferGroupId),
             ),
         )
 
-        val others = cells.filter { it.status == SavingsSlotStatus.PENDING && it.id != cell.id }
-        val delta = cell.amount - amount
-        if (delta > BigDecimal.ZERO && others.isEmpty()) {
-            // Pagó de menos la última casilla: lo que falta se queda en ella y el periodo sigue pendiente.
-            cell.amount = delta
+        if (leftover > BigDecimal.ZERO) {
+            cell.amount = leftover
         } else {
             cell.amount = amount
             cell.status = SavingsSlotStatus.PAID
             cell.periodId = period.id
             period.cellId = cell.id
             period.status = SavingsSlotStatus.PAID
-            redistribute(others, delta)
+            redistribute(others, shortfall)
         }
         reconcile(goal, today)
         return view(goal, today)
@@ -302,7 +313,7 @@ class SavingsGoalService(
 
     /**
      * Borra una aportación y su transferencia. El periodo vuelve a quedar pendiente y la casilla
-     * recupera lo aportado, así la suma de las casillas sigue siendo la meta (regla 6).
+     * recupera la parte del plan que cubría, sin el excedente (regla 6).
      */
     @Transactional
     fun deleteContribution(userId: UUID, goalId: UUID, contributionId: UUID, today: LocalDate = today()): SavingsGoalView {
@@ -315,7 +326,12 @@ class SavingsGoalService(
 
         val cell = cellRepository.findById(contribution.cellId).orElseThrow()
         val period = periodRepository.findById(contribution.periodId).orElseThrow()
-        cell.amount = if (cell.status == SavingsSlotStatus.PENDING) cell.amount + contribution.amount else contribution.amount
+        val restored = if (cell.status == SavingsSlotStatus.PENDING) cell.amount + contribution.plannedAmount else contribution.plannedAmount
+        // Si el excedente borrado cubría un faltante de otra casilla, ese faltante vuelve a esta.
+        val otherPending = cellRepository.findAllByGoalIdOrderByPosition(goalId)
+            .filter { it.status == SavingsSlotStatus.PENDING && it.id != cell.id }
+            .fold(BigDecimal.ZERO) { acc, c -> acc + c.amount }
+        cell.amount = restored.max(goal.targetAmount - contributedAmount(goalId) - otherPending)
         cell.status = SavingsSlotStatus.PENDING
         period.status = SavingsSlotStatus.PENDING
         if (goal.strategy == SavingsStrategy.BOARD) {
@@ -378,6 +394,9 @@ class SavingsGoalService(
             notifyCompleted(goal, today)
         }
     }
+
+    private fun contributedAmount(goalId: UUID): BigDecimal =
+        contributionRepository.findAllByGoalId(goalId).fold(BigDecimal.ZERO) { acc, c -> acc + c.amount }
 
     private fun notifyCompleted(goal: SavingsGoal, today: LocalDate) {
         val goalId = requireNotNull(goal.id)

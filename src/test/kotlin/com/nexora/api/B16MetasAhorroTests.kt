@@ -111,50 +111,90 @@ class B16MetasAhorroTests {
     }
 
     @Test
-    fun `aportar de mas o de menos reparte la diferencia y la meta sigue cuadrando`() {
+    fun `aportar de mas no cambia lo pendiente y aportar de menos si se reparte`() {
         val (auth, _) = registerAndAuth("reparte")
         val debit = createAccount(auth, "DEBIT", "50000")
         val savings = createAccount(auth, "SAVINGS", "0")
-        val goal = createGoal(auth, savings, "FIXED", monthly("1200", months = 12))
+        val goal = createGoal(auth, savings, "FIXED", monthly("24000", months = 24))
         val goalId = JsonPath.read<String>(goal, "$.id")
         val periods = JsonPath.read<List<String>>(goal, "$.periods[*].id")
 
-        // $100 de más: los 11 pendientes bajan $9 (y el último absorbe el residuo).
-        val over = contribute(auth, goalId, periods[0], debit, amount = "200").andExpect(status().isCreated)
-            .andReturn().response.contentAsString
-        assertMoney("91", JsonPath.read(over, "$.periods[1].amount"))
-        assertCellsAddUpToTarget(over)
+        val over = contributeOk(auth, goalId, periods[0], debit, "1100")
+        assertMoney("1100", JsonPath.read(over, "$.periods[0].amount"))
+        assertPendingAmounts(over, List(23) { "1000" })
 
-        // $50 de menos: se suma a los 10 que quedan.
-        val under = contribute(auth, goalId, periods[1], debit, amount = "41").andExpect(status().isCreated)
-            .andReturn().response.contentAsString
-        assertMoney("96", JsonPath.read(under, "$.periods[2].amount"))
-        assertCellsAddUpToTarget(under)
-        assertMoney("241", JsonPath.read(under, "$.contributedAmount"))
+        // $100 de menos entre 22: $4 a cada una y el residuo a la última.
+        val under = contributeOk(auth, goalId, periods[1], debit, "900")
+        assertPendingAmounts(under, List(21) { "1004" } + "1016")
+        assertMoney("2000", JsonPath.read(under, "$.contributedAmount"))
     }
 
     @Test
-    fun `al cubrir toda la meta queda cumplida y avisa`() {
-        val (auth, userId) = registerAndAuth("cumple")
+    fun `llegar a la meta antes de tiempo no la cierra, se completa al pagar todos los periodos`() {
+        val (auth, _) = registerAndAuth("cumple")
         val debit = createAccount(auth, "DEBIT", "5000")
         val savings = createAccount(auth, "SAVINGS", "0")
         val goal = createGoal(auth, savings, "FIXED", monthly("300", months = 3))
         val goalId = JsonPath.read<String>(goal, "$.id")
         val periods = JsonPath.read<List<String>>(goal, "$.periods[*].id")
 
-        contribute(auth, goalId, periods[0], debit).andExpect(status().isCreated)
-        val done = contribute(auth, goalId, periods[1], debit, amount = "200").andExpect(status().isCreated)
-            .andReturn().response.contentAsString
-        assertEquals("COMPLETED", JsonPath.read(done, "$.status"))
-        assertEquals("COVERED", JsonPath.read(done, "$.periods[2].status"))
-        assertMoney("100", JsonPath.read(done, "$.percent"))
-        assertNull(JsonPath.read(done, "$.nextPeriod"))
+        contributeOk(auth, goalId, periods[0], debit)
+        val reached = contributeOk(auth, goalId, periods[1], debit, "200")
+        assertEquals("ACTIVE", JsonPath.read(reached, "$.status"))
+        assertMoney("100", JsonPath.read(reached, "$.percent"))
+        assertMoney("0", JsonPath.read(reached, "$.remainingAmount"))
+        assertPendingAmounts(reached, listOf("100"))
 
+        val done = contributeOk(auth, goalId, periods[2], debit)
+        assertEquals("COMPLETED", JsonPath.read(done, "$.status"))
+        assertMoney("400", JsonPath.read(done, "$.contributedAmount"))
+        assertNull(JsonPath.read(done, "$.nextPeriod"))
         val notifications = mockMvc.perform(get("/api/v1/notifications").with(auth))
             .andExpect(status().isOk).andReturn().response.contentAsString
         assertTrue(JsonPath.read<List<String>>(notifications, "$[*].type").contains("SAVINGS_GOAL_COMPLETED"))
         contribute(auth, goalId, periods[2], debit).andExpect(status().isBadRequest)
-        assertTrue(userId.toString().isNotEmpty())
+    }
+
+    @Test
+    fun `borrar una aportacion con excedente deja la casilla en lo que tocaba`() {
+        val (auth, _) = registerAndAuth("borraextra")
+        val debit = createAccount(auth, "DEBIT", "5000")
+        val savings = createAccount(auth, "SAVINGS", "0")
+        val goal = createGoal(auth, savings, "FIXED", monthly("300", months = 3))
+        val goalId = JsonPath.read<String>(goal, "$.id")
+        val periods = JsonPath.read<List<String>>(goal, "$.periods[*].id")
+
+        val over = contributeOk(auth, goalId, periods[0], debit, "1000")
+        assertPendingAmounts(deleteContribution(auth, goalId, over, 0), List(3) { "100" })
+
+        // Ya sin nada pendiente: borrar la última, pagada de más, tampoco arrastra el excedente.
+        contributeOk(auth, goalId, periods[0], debit)
+        contributeOk(auth, goalId, periods[1], debit)
+        val done = contributeOk(auth, goalId, periods[2], debit, "500")
+        assertEquals("COMPLETED", JsonPath.read(done, "$.status"))
+        val reopened = deleteContribution(auth, goalId, done, 2)
+        assertEquals("ACTIVE", JsonPath.read(reopened, "$.status"))
+        assertPendingAmounts(reopened, listOf("100"))
+    }
+
+    @Test
+    fun `pagar de menos la ultima deja pendiente solo lo que falta para la meta`() {
+        val (auth, _) = registerAndAuth("ultima")
+        val debit = createAccount(auth, "DEBIT", "5000")
+        val savings = createAccount(auth, "SAVINGS", "0")
+        val goal = createGoal(auth, savings, "FIXED", monthly("200", months = 2))
+        val goalId = JsonPath.read<String>(goal, "$.id")
+        val periods = JsonPath.read<List<String>>(goal, "$.periods[*].id")
+
+        contributeOk(auth, goalId, periods[0], debit, "130")
+        val partial = contributeOk(auth, goalId, periods[1], debit, "40")
+        assertEquals("ACTIVE", JsonPath.read(partial, "$.status"))
+        assertPendingAmounts(partial, listOf("30"))
+        val done = contributeOk(auth, goalId, periods[1], debit)
+        assertEquals("COMPLETED", JsonPath.read(done, "$.status"))
+
+        // El excedente de la primera cubría $30 de la última: al borrarla vuelve todo lo que falta.
+        assertPendingAmounts(deleteContribution(auth, goalId, done, 0), listOf("130"))
     }
 
     @Test
@@ -299,6 +339,21 @@ class B16MetasAhorroTests {
             post("/api/v1/savings-goals/$goalId/contributions").with(auth).contentType(MediaType.APPLICATION_JSON)
                 .content("""{"periodId":"$periodId","fromAccountId":"$from"$extra}""")
         )
+    }
+
+    private fun contributeOk(auth: RequestPostProcessor, goalId: String, periodId: String, from: UUID, amount: String? = null): String =
+        contribute(auth, goalId, periodId, from, amount).andExpect(status().isCreated).andReturn().response.contentAsString
+
+    /** Borra la primera aportación del periodo [periodIndex] de [goal] y devuelve la meta actualizada. */
+    private fun deleteContribution(auth: RequestPostProcessor, goalId: String, goal: String, periodIndex: Int): String {
+        val id = JsonPath.read<String>(goal, "$.periods[$periodIndex].contributions[0].id")
+        return mockMvc.perform(delete("/api/v1/savings-goals/$goalId/contributions/$id").with(auth))
+            .andExpect(status().isOk).andReturn().response.contentAsString
+    }
+
+    private fun assertPendingAmounts(goal: String, expected: List<String>) {
+        val pending = JsonPath.read<List<Any>>(goal, "$.periods[?(@.status == 'PENDING')].amount").map { BigDecimal(it.toString()) }
+        assertEquals(expected.map { BigDecimal(it).setScale(2) }, pending.map { it.setScale(2) })
     }
 
     private fun spin(auth: RequestPostProcessor, goalId: String, periodId: String): ResultActions =
