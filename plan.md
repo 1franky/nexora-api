@@ -458,6 +458,7 @@ La API debe diseñarse pensando en la futura sincronización offline de Android:
 ```text
 Presupuestos (hecho en B15, sección 22)
 Metas de ahorro (hecho en B16, sección 23)
+Notificaciones push y por email (hecho en B17, sección 24)
 Importación CSV
 Importación de estados de cuenta
 Reportes avanzados
@@ -550,3 +551,15 @@ Diseño acordado el 2026-12-11; detalle completo en `plan-metas-ahorro.md` (raí
 **API:** `POST /api/v1/savings-goals/preview`, `POST/GET /api/v1/savings-goals`, `GET/PUT/DELETE /api/v1/savings-goals/{id}`, `POST /{id}/contributions`, `DELETE /{id}/contributions/{contributionId}`, `POST /{id}/periods/{periodId}/spin`.
 
 **Fuera de alcance:** frecuencia semanal, aportaciones fuera de un periodo, metas en otra moneda, push/email, y cambiar de plan tras crear la meta.
+
+---
+
+## 24. Notificaciones push y por email (B17)
+
+Detalle completo en `plan-notificaciones-push-email.md` (raíz del workspace). Código en `notification/delivery`.
+
+- `notifications` es la cola: `push_processed_at` / `email_processed_at` en `NULL` = pendiente. Guardar un aviso basta para que se entregue.
+- **Push** (Firebase Cloud Messaging, solo nexora-android): cada minuto de 8:00 a 21:59. **Email** (Resend): un resumen diario a las 8:10.
+- Preferencias por categoría; por defecto push sí, email no.
+- No se envía lo leído, lo apagado ni los recordatorios de otro día. Un tipo de aviso nuevo debe declarar su categoría en `NotificationCategory.kt` (no compila si falta) y, si su texto depende del día, agregarse a `DAY_RELATIVE_TYPES`.
+- `FCM_SERVICE_ACCOUNT_BASE64` vacío o inválido: no hay push, pero la API arranca.

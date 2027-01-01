@@ -20,6 +20,7 @@
     "GET /api/v1/dashboard",
     "GET /api/v1/installment-plans/{id}",
     "GET /api/v1/notifications",
+    "GET /api/v1/notifications/preferences",
     "GET /api/v1/reports",
     "GET /api/v1/sat/certificate",
     "GET /api/v1/sat/contrapartes",
@@ -48,6 +49,8 @@
     "POST /api/v1/credit-cards/{id}/payments",
     "POST /api/v1/credit-cards/{id}/purchases",
     "POST /api/v1/installment-plans/{id}/installments/{installmentId}/pay",
+    "POST /api/v1/notifications/devices",
+    "POST /api/v1/notifications/devices/unregister",
     "POST /api/v1/notifications/read-all",
     "POST /api/v1/notifications/{id}/read",
     "POST /api/v1/sat/certificate",
@@ -69,6 +72,7 @@
     "PUT /api/v1/credit-cards/{id}",
     "PUT /api/v1/credit-cards/{id}/purchases/{transactionId}",
     "PUT /api/v1/installment-plans/{id}",
+    "PUT /api/v1/notifications/preferences",
     "PUT /api/v1/savings-goals/{id}",
     "PUT /api/v1/scheduled-charges/{id}",
     "PUT /api/v1/transactions/{id}"
@@ -312,6 +316,15 @@
       "amount",
       "month"
     ],
+    "NotificationPreferenceDto": [
+      "category",
+      "emailEnabled",
+      "pushEnabled"
+    ],
+    "NotificationPreferencesResponse": [
+      "preferences",
+      "pushDeviceCount"
+    ],
     "NotificationResponse": [
       "createdAt",
       "id",
@@ -342,6 +355,9 @@
       "paged",
       "sort",
       "unpaged"
+    ],
+    "PushDeviceRequest": [
+      "token"
     ],
     "RecalcularIvaResponse": [
       "corregidas"
@@ -579,6 +595,9 @@
       "interestRate",
       "merchant",
       "reference"
+    ],
+    "UpdateNotificationPreferencesRequest": [
+      "preferences"
     ],
     "UpdateTransactionRequest": [
       "amount",
