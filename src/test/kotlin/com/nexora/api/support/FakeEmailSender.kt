@@ -16,8 +16,9 @@ data class SentEmail(val to: String, val subject: String, val textBody: String, 
 class FakeEmailSender : EmailSender {
     val sent = mutableListOf<SentEmail>()
 
-    override fun send(to: String, subject: String, textBody: String, htmlBody: String?) {
+    override fun send(to: String, subject: String, textBody: String, htmlBody: String?): Boolean {
         sent += SentEmail(to, subject, textBody, htmlBody)
+        return true
     }
 
     fun lastCodeFor(email: String): String =

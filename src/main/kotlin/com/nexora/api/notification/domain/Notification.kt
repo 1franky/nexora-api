@@ -62,13 +62,9 @@ enum class NotificationStatus {
 }
 
 /**
- * Notificación en la app (lo que hoy sirve como "notificaciones web": la
- * Web/Android las consumen vía GET /api/v1/notifications). Email y push
- * (Firebase Cloud Messaging) son canales de entrega adicionales que se
- * agregarán después sobre este mismo modelo (plan.md, sección 9: "la
- * plataforma podrá evolucionar..."), no implementados en este B6 por
- * requerir credenciales/infra externa (SMTP, proyecto de Firebase) que
- * todavía no se han definido.
+ * Aviso para el usuario. Web y Android lo leen con GET /api/v1/notifications, y esta misma tabla es
+ * la cola de los canales push y email (B17, plan-notificaciones-push-email.md): basta con guardar
+ * un aviso para que [com.nexora.api.notification.delivery] lo entregue.
  */
 @Entity
 @Table(name = "notifications")
@@ -106,5 +102,13 @@ class Notification(
 
     @Column(name = "read_at")
     var readAt: Instant? = null,
+
+    /** Cuándo se resolvió el push: enviado, o descartado por preferencias o antigüedad. null = pendiente. */
+    @Column(name = "push_processed_at")
+    var pushProcessedAt: Instant? = null,
+
+    /** Igual que [pushProcessedAt], para el correo resumen diario. */
+    @Column(name = "email_processed_at")
+    var emailProcessedAt: Instant? = null,
 
 ) : BaseEntity()

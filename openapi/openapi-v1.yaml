@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   description: API central de la plataforma de finanzas personales Nexora.
   title: Nexora API
-  version: 1.1.2
+  version: 1.2.0
 security:
 - bearerAuth: []
 tags:
@@ -24,6 +24,8 @@ tags:
   name: Metas de ahorro
 - description: Categorías de ingreso/gasto para clasificar movimientos.
   name: Categorías
+- description: "Preferencias de push y email, y teléfonos que reciben push (B17)."
+  name: Entrega de notificaciones
 - description: "Métricas agregadas para la pantalla principal: disponible, patrimonio,\
     \ deuda, próximos pagos, evolución."
   name: Dashboard
@@ -913,6 +915,70 @@ paths:
       summary: Listar notificaciones
       tags:
       - Notificaciones
+  /api/v1/notifications/devices:
+    post:
+      description: "Se puede repetir sin efecto. Si el token era de otro usuario,\
+        \ pasa al actual."
+      operationId: notificationDeliveryRegisterDevice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushDeviceRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      summary: Registrar un teléfono para recibir push
+      tags:
+      - Entrega de notificaciones
+  /api/v1/notifications/devices/unregister:
+    post:
+      description: La app lo llama al cerrar sesión.
+      operationId: notificationDeliveryUnregisterDevice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushDeviceRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      summary: Dejar de enviar push a un teléfono
+      tags:
+      - Entrega de notificaciones
+  /api/v1/notifications/preferences:
+    get:
+      operationId: notificationDeliveryPreferences
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/NotificationPreferencesResponse"
+          description: OK
+      summary: Preferencias de push y email
+      tags:
+      - Entrega de notificaciones
+    put:
+      operationId: notificationDeliveryUpdatePreferences
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateNotificationPreferencesRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/NotificationPreferencesResponse"
+          description: OK
+      summary: Cambiar preferencias de push y email
+      tags:
+      - Entrega de notificaciones
   /api/v1/notifications/read-all:
     post:
       operationId: notificationMarkAllAsRead
@@ -2627,6 +2693,37 @@ components:
           type: string
           description: Formato yyyy-MM.
           example: 2026-09
+    NotificationPreferenceDto:
+      type: object
+      description: Canales activos de una categoría de avisos. Dentro de la app se
+        ven siempre.
+      properties:
+        category:
+          type: string
+          enum:
+          - CARDS
+          - BUDGETS
+          - SAVINGS_GOALS
+          - SCHEDULED_CHARGES
+          - SAT
+        emailEnabled:
+          type: boolean
+          description: Incluir en el correo resumen diario.
+        pushEnabled:
+          type: boolean
+          description: Push a los teléfonos registrados.
+    NotificationPreferencesResponse:
+      type: object
+      properties:
+        preferences:
+          type: array
+          description: Siempre trae todas las categorías.
+          items:
+            $ref: "#/components/schemas/NotificationPreferenceDto"
+        pushDeviceCount:
+          type: integer
+          format: int64
+          description: Teléfonos del usuario registrados para recibir push.
     NotificationResponse:
       type: object
       properties:
@@ -2724,6 +2821,17 @@ components:
           $ref: "#/components/schemas/SortObject"
         unpaged:
           type: boolean
+    PushDeviceRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          description: Token de registro que Firebase Cloud Messaging entregó a la
+            app.
+          maxLength: 512
+          minLength: 0
+      required:
+      - token
     RecalcularIvaResponse:
       type: object
       properties:
@@ -3613,6 +3721,17 @@ components:
       - date
       - installmentCount
       - merchant
+    UpdateNotificationPreferencesRequest:
+      type: object
+      properties:
+        preferences:
+          type: array
+          description: Las categorías que no se incluyan se quedan como estaban.
+          items:
+            $ref: "#/components/schemas/NotificationPreferenceDto"
+          minItems: 1
+      required:
+      - preferences
     UpdateTransactionRequest:
       type: object
       description: Solo INCOME/EXPENSE — ver TransactionController.
