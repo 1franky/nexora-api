@@ -64,6 +64,13 @@ nexora:
     resend-api-key: ${RESEND_API_KEY:}
     from-address: ${MAIL_FROM_ADDRESS:noreply@contacto.franciscolopez.uk}
     from-name: ${MAIL_FROM_NAME:Nexora}
+    # B17: resumen diario de avisos, después de la generación de las 8:00 ("-" lo apaga).
+    digest-cron: ${NEXORA_MAIL_DIGEST_CRON:0 10 8 * * *}
+  push:
+    # B17: cuenta de servicio de Firebase (JSON en base64). Vacía = no se envía push.
+    fcm-service-account-base64: ${FCM_SERVICE_ACCOUNT_BASE64:}
+    # Solo de 8:00 a 21:59: lo generado de madrugada espera a la mañana ("-" lo apaga).
+    cron: ${NEXORA_PUSH_CRON:0 * 8-21 * * *}
   sat:
     # B11 (integración SAT, ver plan-integracion-sat.md): clave maestra de
     # cifrado (envelope encryption) de la e.firma conectada por cada

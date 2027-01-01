@@ -10,7 +10,9 @@ package com.nexora.api.email
  * cliente de correo del destinatario elige cuál mostrar, y el texto plano
  * queda como respaldo para lectores de pantalla o clientes que no rendericen
  * HTML.
+ *
+ * Devuelve si el correo se entregó al proveedor; nunca lanza por un fallo de envío.
  */
 interface EmailSender {
-    fun send(to: String, subject: String, textBody: String, htmlBody: String? = null)
+    fun send(to: String, subject: String, textBody: String, htmlBody: String? = null): Boolean
 }

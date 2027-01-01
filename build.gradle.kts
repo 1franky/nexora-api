@@ -47,6 +47,9 @@ dependencies {
 	implementation("com.openhtmltopdf:openhtmltopdf-pdfbox:1.0.10")
 	implementation("com.google.zxing:core:3.5.3")
 	implementation("com.google.zxing:javase:3.5.3")
+	// Push (B17): obtiene y renueva el access token de la cuenta de servicio de Firebase.
+	// El envío en sí es un POST con RestClient, sin el SDK completo de firebase-admin.
+	implementation("com.google.auth:google-auth-library-oauth2-http:1.61.0")
 	runtimeOnly("org.postgresql:postgresql")
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
@@ -97,6 +100,9 @@ tasks.withType<Test> {
 	environment("NEXORA_RATE_LIMIT_MAX_REQUESTS", "100000")
 	environment("NEXORA_RATE_LIMIT_FORGOT_PASSWORD_MAX_REQUESTS", "100000")
 	environment("NEXORA_RATE_LIMIT_RESET_PASSWORD_MAX_REQUESTS", "100000")
+	// Los tests despachan push y correos a mano; los jobs reales competirían con ellos por los avisos.
+	environment("NEXORA_PUSH_CRON", "-")
+	environment("NEXORA_MAIL_DIGEST_CRON", "-")
 	// Puerto sin nada escuchando: toda llamada de FrankfurterExchangeRateClient falla rápido y
 	// determinista (sin red real, sin flakiness), ejercitando el respaldo de ExchangeRateService.
 	// Los tests que necesitan una conversión ya resuelta insertan el ExchangeRate directamente.
